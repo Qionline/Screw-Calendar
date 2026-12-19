@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-20
+
 ### Changed
 
 - 待办仅支持用 `#` 至 `######` 加空格设置标题。已有的下划线式标题（Setext）按普通正文显示，原文不变。`---` 分隔线和无序列表仍可正常使用。
@@ -155,7 +157,8 @@
 - 简体中文和英文界面。
 - 开源仓库规范、自动化回归测试、持续集成和版本发布流程。
 
-[Unreleased]: https://github.com/Qionline/Screw-Calendar/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/Qionline/Screw-Calendar/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/Qionline/Screw-Calendar/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/Qionline/Screw-Calendar/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/Qionline/Screw-Calendar/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/Qionline/Screw-Calendar/compare/v1.2.1...v1.2.2
