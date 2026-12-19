@@ -15,7 +15,7 @@ public sealed partial class MainWindow
 {
     private void ShowMarkdownEditor(DateTime date, bool permanent, Point? ownerPosition = null)
     {
-        if (_activeInlineSection is not null && !SaveInlineMarkdownEdit(_activeInlineSection)) return;
+        if (!TrySaveActiveInlineEdit()) return;
         var editorKey = permanent ? "permanent" : $"date:{CalendarMath.Key(date)}";
         if (!_markdownEditors.TryPrepareToOpen(editorKey)) return;
 

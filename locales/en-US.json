@@ -47,7 +47,7 @@
   "settings.styleHint": "Classic / Minimal use 100% by default; Compact uses 86%. Switching styles applies the corresponding default.",
   "settings.locked": "Lock position and size",
   "settings.topmost": "Always on top",
-  "settings.topmostHint": "On: stay above normal windows. Off: stay below them. Full-screen windows can always cover the calendar.",
+  "settings.topmostHint": "When off, the calendar stays above normal windows only while you edit a todo in the bottom panel. Full-screen windows can still cover it.",
   "settings.startup": "Start with Windows",
   "settings.startupError": "Unable to update the startup setting. Check the log for details.",
   "settings.todoPanel": "Show bottom Markdown todos",

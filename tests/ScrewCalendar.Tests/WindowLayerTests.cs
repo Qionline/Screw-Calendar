@@ -16,6 +16,10 @@ internal static class WindowLayerTests
         using var controller = new WindowLayerController(window, allowFullscreenCover: false);
         try
         {
+            controller.SetAlwaysOnTop(true);
+            Require(window.Topmost && window.ShowActivated, "Startup must apply the preference before creating the handle");
+            controller.SetAlwaysOnTop(false);
+            Require(!window.Topmost && !window.ShowActivated, "Desktop startup must not take focus");
             var handle = new WindowInteropHelper(window).EnsureHandle();
             CheckStyles(handle, noActivate: true);
             controller.SetAlwaysOnTop(true);
@@ -24,8 +28,21 @@ internal static class WindowLayerTests
             CheckStyles(handle, noActivate: true);
             controller.SetInteractive(true);
             CheckStyles(handle, noActivate: false);
+            Require(window.Topmost && !controller.AlwaysOnTop, "Editing must raise the widget without changing the preference");
             controller.SetInteractive(false);
             CheckStyles(handle, noActivate: true);
+            Require(!window.Topmost, "Ending an edit must restore desktop mode");
+
+            controller.SetAlwaysOnTop(true);
+            controller.SetInteractive(true);
+            controller.SetInteractive(false);
+            Require(window.Topmost && controller.AlwaysOnTop, "Ending an edit must preserve always-on-top mode");
+
+            controller.SetInteractive(true);
+            controller.SetAlwaysOnTop(false);
+            Require(window.Topmost && !controller.AlwaysOnTop, "Disabling always-on-top must not lower an active editor");
+            controller.SetInteractive(false);
+            Require(!window.Topmost && !window.ShowActivated, "Ending an edit must respect the latest preference");
 
             SendMessage(handle, 0x0112, new IntPtr(0xF020), IntPtr.Zero);
             Require(window.WindowState != WindowState.Minimized, "Minimize command must not minimize the widget");
@@ -42,20 +59,32 @@ internal static class WindowLayerTests
             return;
         }
         var window = CreateWindow();
+        var other = CreateWindow();
         using var controller = new WindowLayerController(window, allowFullscreenCover: false);
         try
         {
+            other.Show();
+            var otherHandle = new WindowInteropHelper(other).Handle;
             window.Show();
             controller.Refresh();
             DrainEvents();
             var handle = new WindowInteropHelper(window).Handle;
-            Require(IsAboveDesktop(handle, desktop), "Widget must be above the desktop");
+            Require(IsAbove(handle, desktop) && IsAbove(otherHandle, handle), "Widget must start between the desktop and ordinary windows");
+
+            controller.Refresh(); // Leave a desktop placement queued when editing starts.
+            controller.SetInteractive(true);
+            DrainEvents();
+            Require(IsAbove(handle, otherHandle) && (GetWindowLongPtr(handle, -20).ToInt64() & 0x8) != 0,
+                "Queued desktop placement must not put the editor behind an ordinary window");
+            controller.SetInteractive(false);
+            DrainEvents();
+            Require(IsAbove(otherHandle, handle) && IsAbove(handle, desktop), "Ending an edit must restore the original layer");
 
             // Move only the test widget behind the shell. Its native position
             // notification must repair the order without requiring activation.
             SetWindowPos(handle, desktop, 0, 0, 0, 0, 0x0013);
             DrainEvents();
-            Require(IsAboveDesktop(handle, desktop), "Widget must recover after being covered by the desktop");
+            Require(IsAbove(handle, desktop), "Widget must recover after being covered by the desktop");
             Require(!window.Topmost, "Desktop recovery must not enable always-on-top");
             Require((GetWindowLongPtr(handle, -20).ToInt64() & 0x8) == 0, "Native window must remain in the non-topmost band");
             CheckStyles(handle, noActivate: true);
@@ -67,9 +96,9 @@ internal static class WindowLayerTests
             window.Show();
             controller.Refresh();
             DrainEvents();
-            Require(IsAboveDesktop(handle, desktop), "Showing the widget must restore its desktop position");
+            Require(IsAbove(handle, desktop), "Showing the widget must restore its desktop position");
         }
-        finally { window.Close(); }
+        finally { window.Close(); other.Close(); }
     });
 
     private static Window CreateWindow() => new()
@@ -105,11 +134,11 @@ internal static class WindowLayerTests
         return result;
     }
 
-    private static bool IsAboveDesktop(IntPtr handle, IntPtr desktop)
+    private static bool IsAbove(IntPtr handle, IntPtr reference)
     {
         // Explorer and WPF can insert helper windows between the two handles.
         // Their exact adjacency is not part of the visible layering contract.
-        for (var window = GetWindow(desktop, 3); window != IntPtr.Zero; window = GetWindow(window, 3))
+        for (var window = GetWindow(reference, 3); window != IntPtr.Zero; window = GetWindow(window, 3))
             if (window == handle) return true;
         return false;
     }

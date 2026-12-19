@@ -147,26 +147,19 @@ public sealed class MarkdownSnapshot
             var last = LineIndexAt(block.Span.End);
             switch (block)
             {
-                case HeadingBlock heading:
-                    // Desktop notes treat a dash-only line as a separator even immediately
-                    // after text. Markdig classifies that pair as a Setext H2; retain its
-                    // inline content, but present ordinary text followed by a horizontal rule.
-                    if (heading.IsSetext && heading.Level == 2)
+                case HeadingBlock { IsSetext: true } underline:
+                    // Keep Setext markers literal while typing. Markdig also uses this
+                    // block for a dash separator immediately following a paragraph.
+                    if (underline.Level == 2)
                     {
                         var marker = Source.IndexOf('-', Lines[last].Offset, Lines[last].Length);
                         if (marker >= 0 && marker + 3 <= Lines[last].Offset + Lines[last].Length && Source.AsSpan(marker, 3).SequenceEqual("---"))
-                        {
                             Add(marker, Lines[last].Offset + Lines[last].Length - marker, MarkdownReplacementKind.Rule);
-                            break;
-                        }
                     }
+                    break;
+                case HeadingBlock heading:
                     for (var i = first; i <= last; i++) Lines[i].HeadingLevel = heading.Level;
-                    if (heading.IsSetext)
-                    {
-                        Lines[last].IsSyntaxLine = true;
-                        Hide(Lines[last].Offset, Lines[last].Length);
-                    }
-                    else if (heading.Inline is { FirstChild: not null } inline)
+                    if (heading.Inline is { FirstChild: not null } inline)
                     {
                         Hide(heading.Span.Start, inline.FirstChild.Span.Start - heading.Span.Start);
                         Hide(inline.LastChild!.Span.End + 1, heading.Span.End - inline.LastChild.Span.End);

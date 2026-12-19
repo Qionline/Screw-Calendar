@@ -37,8 +37,15 @@ internal static class MarkdownTests
             Check(parsed.Lines.Any(line => line.Replacements.Any(item => item.Kind == MarkdownReplacementKind.Rule)), "Dash separator is visible regardless of preceding content: " + separator);
             Check(parsed.Lines.All(line => line.HeadingLevel == 0) && parsed.Source == separator, "Separator interpretation preserves text size and exact source");
         }
-        Check(MarkdownDocumentService.Parse("title\n===").Lines[0].HeadingLevel == 1, "Equals-style headings retain their existing behavior");
-        Check(MarkdownDocumentService.Parse("title\n--").Lines[0].HeadingLevel == 2, "Short Setext underlines retain their existing behavior");
+        foreach (var marker in new[] { "-", "- ", "--", "=", "==", "===" })
+        {
+            var text = "正文\r\n" + marker;
+            var parsed = MarkdownDocumentService.Parse(text);
+            Check(parsed.Lines.All(line => line.HeadingLevel == 0 && !line.IsSyntaxLine), "Setext markers leave text at paragraph size: " + marker);
+            Check(parsed.PlainText(0, text.Length) == text, "Reading preserves literal markers: " + marker);
+        }
+        var list = MarkdownDocumentService.Parse("正文\n- 事项");
+        Check(list.Lines[0].HeadingLevel == 0 && list.Lines[1].ListMarker != null, "A completed list item can follow a paragraph");
         Check(ReferenceEquals(snapshot, MarkdownDocumentService.Parse(source)), "Repeated views share cached semantic results");
         foreach (var heading in Enumerable.Range(1, 6))
             Check(MarkdownDocumentService.Parse(new string('#', heading) + " 标题").Lines[0].HeadingLevel == heading, "All six ATX heading levels parse");
@@ -177,6 +184,21 @@ internal static class MarkdownTests
             Check(editor.GetMarkdown() == source, "Replacing a document remains one native undo step");
             editor.SetMarkdown(""); Render();
             Check(editor.GetMarkdown() == "", "Empty live documents remain editable");
+            foreach (var suffix in new[] { "---", "===", "- 事项" })
+            {
+                editor.SetMarkdown("正文\r\n");
+                native.CaretOffset = document.TextLength;
+                Render();
+                var bodySize = Line(1).Elements.First().TextRunProperties.FontRenderingEmSize;
+                foreach (var character in suffix)
+                {
+                    native.TextArea.PerformTextInput(character.ToString());
+                    Render();
+                    Check(Line(1).Elements.First().TextRunProperties.FontRenderingEmSize == bodySize,
+                        "Typing on the next line preserves the paragraph font size: " + editor.GetMarkdown());
+                }
+                Check(editor.GetMarkdown() == "正文\r\n" + suffix, "Typing preserves the exact source");
+            }
         }
     });
 

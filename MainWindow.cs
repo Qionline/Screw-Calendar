@@ -65,7 +65,6 @@ public sealed partial class MainWindow : Window
     private DateTime _anchor = DateTime.Today;
     private bool _home = true;
     private bool _allowExit;
-    private bool _todoEditorActive;
     private double _designHeight;
     private Point _resizeStart;
     private double _resizeWidth;
@@ -98,7 +97,7 @@ public sealed partial class MainWindow : Window
         if (initializeDesktopServices && !_dataStore.NeedsRecovery)
             StartupRegistration.SetEnabled(StartupValueName, _state.StartWithWindows, logError: AppLogger.Error);
         _windowLayerController = new WindowLayerController(this, allowFullscreenCover: true);
-        _windowLayerController.SetAlwaysOnTop(_state.Topmost);
+        ApplyTopmostPreference(_state.Topmost);
         Localization.SetLanguage(_state.Language);
         UpdateThemeResources();
         _state.Rows = CalendarLayout.ClampRows(_state.Rows);
@@ -110,8 +109,6 @@ public sealed partial class MainWindow : Window
         Background = Brushes.Transparent;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
-        Topmost = _state.Topmost;
-        ShowActivated = _state.Topmost;
         MinWidth = CalendarLayout.MinimumWindowWidth;
         MinHeight = CalendarLayout.MinimumWindowHeight;
         Width = Math.Max(MinWidth, _state.Geometry.Width);
@@ -181,7 +178,7 @@ public sealed partial class MainWindow : Window
             Visibility = Visibility.Visible;
             WindowState = WindowState.Normal;
             ShowInTaskbar = false;
-            if (_state.Topmost) Activate();
+            if (ShowActivated) Activate();
             else _windowLayerController.Refresh();
             if (initializeDesktopServices) _ = _holidayUpdates.RefreshForCalendarYearAsync(_anchor.Year);
         };
@@ -535,7 +532,6 @@ public sealed partial class MainWindow : Window
         // sharp. Keep the card vector-rendered; its border and corner radius
         // provide the elevation without blurring the content.
         _card.Effect = null;
-        ApplyWindowLayering();
     }
 
     private void ApplyWeekdayVisuals()

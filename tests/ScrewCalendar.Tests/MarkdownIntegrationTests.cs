@@ -40,7 +40,7 @@ internal static class MarkdownIntegrationTests
                 var today = DateTime.Today;
                 var key = today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
                 var store = new AppStore(folder, (_, _) => { });
-                var state = new AppState { ShowTodoPanel = true, PermanentMarkdown = "# 常驻待办\n\n- [ ] 保留原始内容\n\n---\n\n**阅读显示排版**", Rows = 5 };
+                var state = new AppState { Topmost = false, ShowTodoPanel = true, PermanentMarkdown = "# 常驻待办\n\n- [ ] 保留原始内容\n\n---\n\n**阅读显示排版**", Rows = 5 };
                 state.DateMarkdown[key] = "## 今日待办\n\n- [ ] 完成测试\n\n---\n\n[链接](https://example.com)";
                 Check(store.Save(state), "Prepare isolated integration data");
                 window = new AppWindow(store, false);
@@ -77,7 +77,7 @@ internal static class MarkdownIntegrationTests
                 Check(permanentActions.Length == 1 && Equals(permanentActions[0].Content, "×"), "Inline editing exposes only a close action, without a separate save button");
                 permanentActions[0].RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
                 Check(store.Load().PermanentMarkdown == saved && editor.GetMarkdown() == saved && editor.IsPreviewMode, "Close automatically saves exact source and returns to the same reader");
-                Check(Field(window, "_activeInlineSection") is null && !(bool)Field(window, "_todoEditorActive"), "Closing releases the active editor and desktop input interaction");
+                Check(!window.Topmost && !window.ShowActivated && !store.Load().Topmost, "Closing restores desktop mode and preserves the preference");
                 Layout(root);
                 var task = Descendants<CheckBox>(editor).First();
                 task.IsChecked = true;
@@ -160,12 +160,12 @@ internal static class MarkdownIntegrationTests
                 Layout(root);
                 loaded.ShowTodoPanel = false;
                 Invoke(window, "RenderTodoPanel");
-                Check(!(bool)Field(window, "_todoEditorActive"), "Hiding the panel releases desktop input activation");
+                Check(!window.Topmost && !window.ShowActivated, "Hiding the panel releases temporary placement and activation");
                 loaded.ShowTodoPanel = true;
                 Invoke(window, "RenderTodoPanel");
-                Check((bool)Field(window, "_todoEditorActive") && !editor.IsPreviewMode, "Showing the panel restores the retained inline editor");
+                Check(window.Topmost && window.ShowActivated && !editor.IsPreviewMode, "Showing the panel raises the retained inline editor");
                 Invoke(window, "CancelInlineMarkdownEdit", permanent);
-                Check(!((bool)Field(window, "_todoEditorActive")), "Save/cancel releases temporary desktop interaction");
+                Check(!window.Topmost && !window.ShowActivated, "Cancelling restores the desktop layer");
                 var dateBeforeRepeat = dailyEditor.GetMarkdown();
                 Invoke(window, "BeginInlineMarkdownEdit", today, false, (int?)dailyNative.Document.TextLength);
                 var dailyTools = Descendants<WrapPanel>((Grid)Property(daily, "Root")).Single().Children.OfType<Button>().ToArray();
@@ -322,6 +322,7 @@ internal static class MarkdownIntegrationTests
         var otherWindow = new Window { Width = 180, Height = 100, ShowInTaskbar = false };
         try
         {
+            Invoke(window, "ApplyTopmostPreference", true);
             window.Show();
             window.Activate();
             ProcessFocusChanges();
@@ -394,6 +395,27 @@ internal static class MarkdownIntegrationTests
             Check(!dialog.IsVisible && CalendarApp::ScrewCalendar.RepeatDocumentService.Load(store.Load(), key).Markdown == popupDraft &&
                 !permanentEditor.IsPreviewMode && permanentEditor.IsKeyboardFocusWithin,
                 "Saving a popup on focus loss preserves keyboard focus in the newly opened inline editor");
+            Invoke(window, "CancelInlineMarkdownEdit", permanent);
+            Check(window.Topmost, "Cancelling preserves an enabled always-on-top preference");
+
+            Invoke(window, "ApplyTopmostPreference", false);
+            window.Hide();
+            Invoke(window, "ShowFromTray");
+            Check(window.IsVisible && !window.Topmost && !window.ShowActivated, "Restoring from the tray respects desktop mode");
+            Invoke(window, "BeginInlineMarkdownEdit", today, false, (int?)0);
+            ProcessFocusChanges();
+            Check(window.Topmost && dailyEditor.IsKeyboardFocusWithin, "Editing today's todo raises and focuses the calendar");
+            Check((bool)Invoke(window, "SaveInlineMarkdownEdit", Field(window, "_todaySection"))!, "Save the daily edit");
+            Check(!window.Topmost && !store.Load().Topmost, "Saving restores desktop mode without persisting temporary placement");
+
+            Invoke(window, "BeginInlineMarkdownEdit", today, true, (int?)0);
+            ProcessFocusChanges();
+            Check(window.Topmost && permanentEditor.IsKeyboardFocusWithin, "Editing permanent todos raises and focuses the calendar");
+            Invoke(window, "RenderTodoPanel");
+            Check(window.Topmost && !permanentEditor.IsPreviewMode, "Refreshing the panel keeps an active edit above ordinary windows");
+            Invoke(window, "CancelInlineMarkdownEdit", permanent);
+            Check(!window.Topmost && !window.ShowActivated, "Cancelling restores the non-activating desktop layer");
+            Invoke(window, "ApplyTopmostPreference", true);
         }
         finally
         {
