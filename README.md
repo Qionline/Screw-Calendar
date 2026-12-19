@@ -60,7 +60,7 @@ Your calendar content stays local. Network access is only used to retrieve publi
 
 - Classic, Minimal, and Compact visual styles.
 - Light / dark mode, multiple accent themes, and adjustable opacity.
-- Always-on-top mode or placement below ordinary application windows.
+- Choose whether the calendar stays on top. In desktop mode, it moves above other windows while you edit a todo in the bottom panel and returns to the desktop when you save or cancel.
 - System tray controls, startup option, and position/size locking.
 - Multi-monitor placement recovery and single-instance execution.
 - Simplified Chinese and English interfaces.

@@ -79,18 +79,20 @@ public sealed partial class MainWindow
         _lockButton.Content = BuildLockIcon(_state.Locked);
         _lockButton.ToolTip = Localization.T(_state.Locked ? "nav.unlockTooltip" : "nav.lockTooltip");
     }
-    private void SetTopmost(bool enabled)
+
+    private void ApplyTopmostPreference(bool enabled)
     {
         _state.Topmost = enabled;
-        ApplyWindowLayering();
+        _windowLayerController.SetAlwaysOnTop(enabled);
+    }
+
+    private void SetTopmost(bool enabled)
+    {
+        ApplyTopmostPreference(enabled);
         SaveState();
         CreateTray();
     }
 
-    private void ApplyWindowLayering()
-    {
-        _windowLayerController.SetAlwaysOnTop(_state.Topmost);
-    }
     private bool SetStartupEnabled(bool enabled)
     {
         if (!StartupRegistration.SetEnabled(StartupValueName, enabled, logError: AppLogger.Error))

@@ -10,15 +10,8 @@ public sealed partial class MainWindow
 {
     private void CreateTray()
     {
-        void ShowWindow()
-        {
-            Show();
-            WindowState = WindowState.Normal;
-            if (_state.Topmost) Activate();
-            else _windowLayerController.Refresh();
-        }
         _tray.Show(ApplicationIconLoader.CurrentExecutableOrDefault(logError: AppLogger.Error), Localization.T("app.title"),
-            () => { if (IsVisible) Hide(); else ShowWindow(); },
+            () => { if (IsVisible) Hide(); else ShowFromTray(); },
             [
                 new TrayMenuItem(Localization.T("tray.editTodo"), OpenTodayTodoFromTray),
                 TrayMenuItem.Separator(),
@@ -30,16 +23,17 @@ public sealed partial class MainWindow
             ]);
     }
 
+    private void ShowFromTray()
+    {
+        Show();
+        WindowState = WindowState.Normal;
+        if (ShowActivated) Activate();
+        else _windowLayerController.Refresh();
+    }
+
     private void OpenTodayTodoFromTray()
     {
-        if (!IsVisible)
-        {
-            Show();
-            WindowState = WindowState.Normal;
-            if (_state.Topmost) Activate();
-            else _windowLayerController.Refresh();
-        }
-
+        if (!IsVisible) ShowFromTray();
         GoToday();
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {

@@ -47,7 +47,7 @@
   "settings.styleHint": "经典 / 极简默认为 100%，紧凑默认为 86%。切换风格会应用相应默认值。",
   "settings.locked": "锁定位置和大小",
   "settings.topmost": "始终置顶",
-  "settings.topmostHint": "开启后显示在普通窗口上方；关闭后固定在普通窗口下方。全屏窗口始终可以覆盖日历。",
+  "settings.topmostHint": "开启后显示在普通窗口上方。关闭后仅在编辑底部待办时临时置顶。全屏窗口仍可覆盖日历。",
   "settings.startup": "开机启动",
   "settings.startupError": "无法更新开机启动设置，请查看日志。",
   "settings.todoPanel": "显示底部 Markdown 待办",

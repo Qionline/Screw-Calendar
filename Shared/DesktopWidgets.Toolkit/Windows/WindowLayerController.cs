@@ -38,7 +38,6 @@ public sealed class WindowLayerController : IDisposable
     private HwndSource? _source;
     private IntPtr _foregroundHook;
     private IntPtr _desktopReorderHook;
-    private bool _alwaysOnTop;
     private bool _interactive;
     private bool _fullscreenForeground;
     private bool _placementPending;
@@ -54,26 +53,26 @@ public sealed class WindowLayerController : IDisposable
         _window.Deactivated += OnWindowLayerChanged;
     }
 
-    public bool AlwaysOnTop => _alwaysOnTop;
+    public bool AlwaysOnTop { get; private set; }
+    private bool UseTopmostLayer => AlwaysOnTop || _interactive;
 
     /// <summary>
-    /// Temporarily lets a desktop-layer widget activate for text input or other
-    /// direct interaction. The widget remains below ordinary windows when the
-    /// interaction ends.
+    /// Temporarily raises and activates a desktop widget for direct interaction
+    /// without changing the user's always-on-top preference.
     /// </summary>
     public void SetInteractive(bool enabled)
     {
-        if (_disposed) return;
+        if (_disposed || _interactive == enabled) return;
         _interactive = enabled;
         ApplyMode();
-        if (enabled && !_alwaysOnTop && _window.IsVisible)
+        if (enabled && !AlwaysOnTop && _window.IsVisible)
             _window.Activate();
     }
 
     public void SetAlwaysOnTop(bool enabled)
     {
         if (_disposed) return;
-        _alwaysOnTop = enabled;
+        AlwaysOnTop = enabled;
         ApplyMode();
     }
 
@@ -81,7 +80,7 @@ public sealed class WindowLayerController : IDisposable
     public void Refresh()
     {
         if (_disposed) return;
-        if (_alwaysOnTop) UpdateFullscreenState();
+        if (UseTopmostLayer) UpdateFullscreenState();
         else QueueDesktopPlacement();
     }
 
@@ -116,12 +115,17 @@ public sealed class WindowLayerController : IDisposable
 
     private void ApplyMode()
     {
+        _window.ShowActivated = UseTopmostLayer;
         var handle = new WindowInteropHelper(_window).Handle;
-        if (handle == IntPtr.Zero) return;
+        if (handle == IntPtr.Zero)
+        {
+            // WPF reads these properties when creating the native window.
+            _window.Topmost = UseTopmostLayer;
+            return;
+        }
 
-        ApplyWidgetStyles(handle, !_alwaysOnTop && !_interactive);
-        _window.ShowActivated = _alwaysOnTop || _interactive;
-        if (_alwaysOnTop)
+        ApplyWidgetStyles(handle, !UseTopmostLayer);
+        if (UseTopmostLayer)
         {
             UpdateFullscreenState();
             return;
@@ -149,13 +153,13 @@ public sealed class WindowLayerController : IDisposable
     {
         if (_disposed || _window.Dispatcher.HasShutdownStarted) return;
         if (eventType == EventObjectReorder &&
-            (_alwaysOnTop || (window != GetDesktopWindow() && !IsDesktopShellWindow(window)))) return;
+            (UseTopmostLayer || (window != GetDesktopWindow() && !IsDesktopShellWindow(window)))) return;
         _window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, Refresh);
     }
 
     private void UpdateFullscreenState()
     {
-        if (_disposed || !_alwaysOnTop) return;
+        if (_disposed || !UseTopmostLayer) return;
         var ownHandle = new WindowInteropHelper(_window).Handle;
         var foreground = GetForegroundWindow();
         var fullscreen = _allowFullscreenCover && foreground != IntPtr.Zero && foreground != ownHandle &&
@@ -200,7 +204,7 @@ public sealed class WindowLayerController : IDisposable
 
     private void QueueDesktopPlacement()
     {
-        if (_placementPending || _alwaysOnTop || _disposed) return;
+        if (_placementPending || UseTopmostLayer || _disposed) return;
         _placementPending = true;
         _window.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () =>
         {
@@ -211,7 +215,7 @@ public sealed class WindowLayerController : IDisposable
 
     private void PlaceImmediatelyAboveDesktop()
     {
-        if (_alwaysOnTop || _disposed || !_window.IsVisible) return;
+        if (UseTopmostLayer || _disposed || !_window.IsVisible) return;
         foreach (Window ownedWindow in _window.OwnedWindows)
             if (ownedWindow.IsVisible) return;
         var handle = new WindowInteropHelper(_window).Handle;

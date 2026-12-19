@@ -32,7 +32,7 @@ public sealed partial class MainWindow
             ShowUpdateProgress(button, "update.preparing");
             helper = await AppUpdateInstaller.StartHelperAsync(session, version, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            if (_activeInlineSection is not null && !SaveInlineMarkdownEdit(_activeInlineSection)) return;
+            if (!TrySaveActiveInlineEdit()) return;
             if (!_markdownEditors.TrySaveAndClose()) return;
             cancellationToken.ThrowIfCancellationRequested();
             WindowPlacementService.Capture(this, _state.Geometry);

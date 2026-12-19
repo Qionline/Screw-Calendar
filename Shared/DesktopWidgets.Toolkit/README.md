@@ -7,7 +7,8 @@
 - `SingleInstanceGuard`：基于命名互斥体限制单实例运行。
 - `TrayIconService`：创建和管理系统托盘图标与菜单。
 - `StartupRegistration`：管理当前用户的 Windows 开机启动项。
-- `WindowLayerController`：管理始终置顶和普通窗口下方的桌面层级，并支持编辑输入时临时激活桌面层窗口。
+- `WindowLayerController`：管理始终置顶和普通窗口下方的桌面层级，并支持编辑输入时临时激活并置顶窗口。
+  - `SetAlwaysOnTop` 设置长期偏好，`SetInteractive(true)` 临时置顶且不改写偏好。调用 `SetInteractive(false)` 后按最新偏好恢复。重复设置相同的交互状态不会重新激活窗口。
   - 主挂件始终设置 `WS_EX_TOOLWINDOW` 并清除 `WS_EX_APPWINDOW`，使其不进入 Alt+Tab；临时启用键盘输入时仍保留这些标记。
   - 无论是否允许全屏覆盖，都监听前台窗口与桌面层级变化；“显示桌面”抬高桌面后恢复挂件位置，托盘主动隐藏时不恢复显示。
 - `WindowPlacementService`：保存显示器、位置和大小，并在显示器断开时恢复到可见区域。

@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         {
             var imported = _dataStore.Import(dialog.FileName);
             // Close drafts against their original state before replacing hidden identities.
-            if (_activeInlineSection is not null && !SaveInlineMarkdownEdit(_activeInlineSection)) return;
+            if (!TrySaveActiveInlineEdit()) return;
             if (!_markdownEditors.TryPrepareToOpen("import")) return;
             _state.Rows = CalendarLayout.ClampRows(imported.Rows);
             _state.Style = imported.Style;
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
             _state.Language = imported.Language;
             _state.Opacity = imported.Opacity;
             _state.Locked = imported.Locked;
-            _state.Topmost = imported.Topmost;
+            ApplyTopmostPreference(imported.Topmost);
             _state.ShowTodoPanel = imported.ShowTodoPanel;
             _state.TodoPanelHeight = imported.TodoPanelHeight;
             _state.PermanentMarkdown = imported.PermanentMarkdown;
@@ -53,7 +53,6 @@ public sealed partial class MainWindow
             _state.DateRepeatReferences = imported.DateRepeatReferences;
             Localization.SetLanguage(_state.Language);
             SaveState();
-            ApplyVisuals();
             RefreshLocalizedUi();
         }
         catch (Exception exception)

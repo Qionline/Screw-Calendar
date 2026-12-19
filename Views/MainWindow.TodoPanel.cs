@@ -82,12 +82,8 @@ public sealed partial class MainWindow
         var visible = _state.ShowTodoPanel;
         _todoPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         _todoResizeGrip.Visibility = visible && !_state.Locked ? Visibility.Visible : Visibility.Collapsed;
-        if (!visible) { EndTodoEditorInteraction(); return; }
-        if (_activeInlineSection is { Editing: true } && !_todoEditorActive)
-        {
-            _todoEditorActive = true;
-            _windowLayerController.SetInteractive(true);
-        }
+        _windowLayerController.SetInteractive(visible && _activeInlineSection is not null);
+        if (!visible) return;
         UpdateTodoPanelWidth();
         _todoPanel.Background = new SolidColorBrush(SurfaceColor(_state.Theme == CalendarTheme.Dark ? Color.FromRgb(32, 37, 44) : Color.FromRgb(248, 250, 252)));
         _todoPanel.BorderBrush = Line();
@@ -259,12 +255,12 @@ public sealed partial class MainWindow
 
     private void BeginInlineMarkdownEdit(DateTime date, bool permanent, int? caretOffset = null)
     {
+        if (!_state.ShowTodoPanel) return;
         if (!permanent && date.Date == _today.Date && _todayMarkdownPreviewSink is not null) return;
         if (_permanentSection is null || _todaySection is null) RenderTodoPanel();
         var section = permanent ? _permanentSection! : _todaySection!;
-        if (_activeInlineSection is not null && _activeInlineSection != section && !SaveInlineMarkdownEdit(_activeInlineSection)) return;
+        if (_activeInlineSection != section && !TrySaveActiveInlineEdit()) return;
         _activeInlineSection = section;
-        _todoEditorActive = true;
         _windowLayerController.SetInteractive(true);
         if (!section.Editing)
         {
@@ -291,6 +287,9 @@ public sealed partial class MainWindow
                 SaveInlineMarkdownEdit(section);
         }));
     }
+
+    private bool TrySaveActiveInlineEdit() =>
+        _activeInlineSection is null || SaveInlineMarkdownEdit(_activeInlineSection);
 
     private bool SaveInlineMarkdownEdit(TodoMarkdownSection section)
     {
@@ -321,7 +320,6 @@ public sealed partial class MainWindow
         _inlineFocusSave = null;
         _activeInlineSection = null;
         section.Editor.SetPreviewMode(true);
-        EndTodoEditorInteraction();
         RenderTodoPanel();
     }
 
@@ -341,13 +339,6 @@ public sealed partial class MainWindow
             parent.Children.Insert(index, replacement);
             _dateCells[key] = replacement;
         }
-    }
-
-    private void EndTodoEditorInteraction()
-    {
-        if (!_todoEditorActive) return;
-        _todoEditorActive = false;
-        _windowLayerController.SetInteractive(false);
     }
 
     private Button HeaderActionButton(string label, string? toolTip = null, double width = 88)
